@@ -1,0 +1,16 @@
+.gradle/
+build/
+.idea/
+.git/
+uploads/
+
+.env
+.env.*
+!.env.example
+
+*.iml
+*.log
+
+HELP.md
+compose.yaml
+gradlew.bat

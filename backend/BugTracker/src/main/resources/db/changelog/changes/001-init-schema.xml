@@ -1,0 +1,558 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd"
+        objectQuotingStrategy="QUOTE_ONLY_RESERVED_WORDS">
+    <changeSet id="1796810917864-1" author="chappa">
+        <createSequence incrementBy="50" sequenceName="revinfo_seq" startValue="1"/>
+    </changeSet>
+    <changeSet id="1796810917864-2" author="chappa">
+        <createTable tableName="assignments">
+            <column name="id" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_assignments"/>
+            </column>
+            <column name="assigned_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ended_at" type="timestamp"/>
+            <column name="status" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="bug_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="executor_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="assigned_by_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet id="1796810917864-3" author="chappa">
+        <createTable tableName="attachments">
+            <column name="id" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_attachments"/>
+            </column>
+            <column name="file_name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="file_ref" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="content_type" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="file_size" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="uploaded_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="bug_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="uploaded_by_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet id="1796810917864-4" author="chappa">
+        <createTable tableName="bug_fix_release">
+            <column name="id" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_bug_fix_release"/>
+            </column>
+            <column name="created_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="release_notes" type="TEXT"/>
+            <column name="status" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="bug_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="release_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet id="1796810917864-5" author="chappa">
+        <createTable tableName="bugs">
+            <column name="id" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_bugs"/>
+            </column>
+            <column name="title" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="steps_to_reproduce" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="expected_result" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="actual_result" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="priority" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="deadline" type="timestamp"/>
+            <column name="deleted_at" type="timestamp"/>
+            <column name="project_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="author_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="planned_release_id" type="UUID"/>
+        </createTable>
+    </changeSet>
+    <changeSet id="1796810917864-6" author="chappa">
+        <createTable tableName="change_history">
+            <column name="id" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_change_history"/>
+            </column>
+            <column name="field_name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="old_value" type="TEXT"/>
+            <column name="new_value" type="TEXT"/>
+            <column name="changed_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="changed_by_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="bug_id" type="UUID"/>
+            <column name="release_id" type="UUID"/>
+        </createTable>
+    </changeSet>
+    <changeSet id="1796810917864-7" author="chappa">
+        <createTable tableName="comments">
+            <column name="id" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_comments"/>
+            </column>
+            <column name="content" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="timestamp"/>
+            <column name="deleted_at" type="timestamp"/>
+            <column name="bug_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="author_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet id="1796810917864-8" author="chappa">
+        <createTable tableName="commit_references">
+            <column name="id" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_commit_references"/>
+            </column>
+            <column name="type" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="url" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="VARCHAR(255)"/>
+            <column name="added_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="bug_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="creator_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet id="1796810917864-9" author="chappa">
+        <createTable tableName="project_membership">
+            <column name="id" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_project_membership"/>
+            </column>
+            <column name="status" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="role" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="joined_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="left_at" type="timestamp"/>
+            <column name="user_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="project_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet id="1796810917864-10" author="chappa">
+        <createTable tableName="projects">
+            <column name="id" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_projects"/>
+            </column>
+            <column name="name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="repository_url" type="VARCHAR(255)"/>
+            <column name="created_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="archived_at" type="timestamp"/>
+            <column defaultValue="ACTIVE" name="status" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet id="1796810917864-11" author="chappa">
+        <createTable tableName="releases">
+            <column name="id" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_releases"/>
+            </column>
+            <column name="name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="version" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="planned_date" type="timestamp"/>
+            <column name="released_at" type="timestamp"/>
+            <column name="project_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet id="1796810917864-12" author="chappa">
+        <createTable tableName="revchanges">
+            <column name="rev" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="entityname" type="VARCHAR(255)"/>
+        </createTable>
+    </changeSet>
+    <changeSet id="1796810917864-13" author="chappa">
+        <createTable tableName="revinfo">
+            <column name="rev" type="BIGINT">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_revinfo"/>
+            </column>
+            <column name="revtstmp" type="BIGINT"/>
+        </createTable>
+    </changeSet>
+    <changeSet id="1796810917864-14" author="chappa">
+        <createTable tableName="spring_session">
+            <column name="primary_id" type="CHAR(36)">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="spring_session_pk"/>
+            </column>
+            <column name="session_id" type="CHAR(36)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="creation_time" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_access_time" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="max_inactive_interval" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="expiry_time" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="principal_name" type="VARCHAR(100)"/>
+        </createTable>
+    </changeSet>
+    <changeSet id="1796810917864-15" author="chappa">
+        <createTable tableName="spring_session_attributes">
+            <column name="session_primary_id" type="CHAR(36)">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="spring_session_attributes_pk"/>
+            </column>
+            <column name="attribute_name" type="VARCHAR(200)">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="spring_session_attributes_pk"/>
+            </column>
+            <column name="attribute_bytes" type="BYTEA">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet id="1796810917864-16" author="chappa">
+        <createTable tableName="users">
+            <column name="id" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_users"/>
+            </column>
+            <column name="full_name" type="VARCHAR(150)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="email" type="VARCHAR(150)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_active" type="BOOLEAN">
+                <constraints nullable="false"/>
+            </column>
+            <column name="password_hash" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="access_created_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="system_role" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_login_at" type="timestamp"/>
+            <column name="is_locked" type="BOOLEAN">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet id="1796810917864-17" author="chappa">
+        <createTable tableName="verifications">
+            <column name="id" type="UUID">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="pk_verifications"/>
+            </column>
+            <column name="result" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="comment" type="TEXT"/>
+            <column name="verified_at" type="timestamp">
+                <constraints nullable="false"/>
+            </column>
+            <column name="bug_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="tester_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet id="1796810917864-18" author="chappa">
+        <addUniqueConstraint columnNames="email" constraintName="uc_users_email" tableName="users"/>
+    </changeSet>
+    <changeSet id="1796810917864-19" author="chappa">
+        <addUniqueConstraint columnNames="bug_id, release_id" constraintName="uk_bug_fix_release_bug_release"
+                             tableName="bug_fix_release"/>
+    </changeSet>
+    <changeSet id="1796810917864-20" author="chappa">
+        <createIndex indexName="spring_session_ix1" tableName="spring_session" unique="true">
+            <column name="session_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet id="1796810917864-21" author="chappa">
+        <createIndex indexName="spring_session_ix2" tableName="spring_session">
+            <column name="expiry_time"/>
+        </createIndex>
+    </changeSet>
+    <changeSet id="1796810917864-22" author="chappa">
+        <createIndex indexName="spring_session_ix3" tableName="spring_session">
+            <column name="principal_name"/>
+        </createIndex>
+    </changeSet>
+    <changeSet id="1796810917864-25" author="chappa">
+        <sql>
+            CREATE UNIQUE INDEX ux_active_project_membership
+            ON project_membership (project_id, user_id)
+            WHERE status = 'ACTIVE';
+        </sql>
+    </changeSet>
+    <changeSet id="1796810917864-26" author="chappa">
+        <addForeignKeyConstraint baseColumnNames="assigned_by_id" baseTableName="assignments"
+                                 constraintName="fk_assignments_on_assigned_by" onDelete="NO ACTION"
+                                 referencedColumnNames="id" referencedTableName="users"/>
+    </changeSet>
+    <changeSet id="1796810917864-27" author="chappa">
+        <addForeignKeyConstraint baseColumnNames="bug_id" baseTableName="assignments"
+                                 constraintName="fk_assignments_on_bug" onDelete="NO ACTION" referencedColumnNames="id"
+                                 referencedTableName="bugs"/>
+
+        <sql>
+            CREATE UNIQUE INDEX ux_active_bug_assignment
+            ON assignments (bug_id)
+            WHERE status = 'ACTIVE';
+        </sql>
+    </changeSet>
+    <changeSet id="1796810917864-28" author="chappa">
+        <addForeignKeyConstraint baseColumnNames="executor_id" baseTableName="assignments"
+                                 constraintName="fk_assignments_on_executor" onDelete="NO ACTION"
+                                 referencedColumnNames="id" referencedTableName="users"/>
+    </changeSet>
+    <changeSet id="1796810917864-29" author="chappa">
+        <addForeignKeyConstraint baseColumnNames="bug_id" baseTableName="attachments"
+                                 constraintName="fk_attachments_on_bug" onDelete="NO ACTION" referencedColumnNames="id"
+                                 referencedTableName="bugs"/>
+    </changeSet>
+    <changeSet id="1796810917864-30" author="chappa">
+        <addForeignKeyConstraint baseColumnNames="uploaded_by_id" baseTableName="attachments"
+                                 constraintName="fk_attachments_on_uploaded_by" onDelete="NO ACTION"
+                                 referencedColumnNames="id" referencedTableName="users"/>
+    </changeSet>
+    <changeSet id="1796810917864-31" author="chappa">
+        <addForeignKeyConstraint baseColumnNames="bug_id" baseTableName="bug_fix_release"
+                                 constraintName="fk_bug_fix_release_on_bug" onDelete="NO ACTION"
+                                 referencedColumnNames="id" referencedTableName="bugs"/>
+    </changeSet>
+    <changeSet id="1796810917864-32" author="chappa">
+        <addForeignKeyConstraint baseColumnNames="release_id" baseTableName="bug_fix_release"
+                                 constraintName="fk_bug_fix_release_on_release" onDelete="NO ACTION"
+                                 referencedColumnNames="id" referencedTableName="releases"/>
+    </changeSet>
+    <changeSet id="1796810917864-33" author="chappa">
+        <addForeignKeyConstraint baseColumnNames="author_id" baseTableName="bugs" constraintName="fk_bugs_on_author"
+                                 onDelete="NO ACTION" referencedColumnNames="id" referencedTableName="users"/>
+    </changeSet>
+    <changeSet id="1796810917864-34" author="chappa">
+        <addForeignKeyConstraint baseColumnNames="planned_release_id" baseTableName="bugs"
+                                 constraintName="fk_bugs_on_planned_release" onDelete="NO ACTION"
+                                 referencedColumnNames="id" referencedTableName="releases"/>
+    </changeSet>
+    <changeSet id="1796810917864-35" author="chappa">
+        <addForeignKeyConstraint baseColumnNames="project_id" baseTableName="bugs" constraintName="fk_bugs_on_project"
+                                 onDelete="NO ACTION" referencedColumnNames="id" referencedTableName="projects"/>
+    </changeSet>
+    <changeSet id="1796810917864-36" author="chappa">
+        <addForeignKeyConstraint baseColumnNames="bug_id" baseTableName="change_history"
+                                 constraintName="fk_change_history_on_bug" onDelete="NO ACTION"
+                                 referencedColumnNames="id" referencedTableName="bugs"/>
+    </changeSet>
+    <changeSet id="1796810917864-37" author="chappa">
+        <addForeignKeyConstraint baseColumnNames="changed_by_id" baseTableName="change_history"
+                                 constraintName="fk_change_history_on_changed_by" onDelete="NO ACTION"
+                                 referencedColumnNames="id" referencedTableName="users"/>
+    </changeSet>
+    <changeSet id="1796810917864-38" author="chappa">
+        <addForeignKeyConstraint baseColumnNames="release_id" baseTableName="change_history"
+                                 constraintName="fk_change_history_on_release" onDelete="NO ACTION"
+                                 referencedColumnNames="id" referencedTableName="releases"/>
+    </changeSet>
+    <changeSet id="1796810917864-39" author="chappa">
+        <addForeignKeyConstraint baseColumnNames="author_id" baseTableName="comments"
+                                 constraintName="fk_comments_on_author" onDelete="NO ACTION" referencedColumnNames="id"
+                                 referencedTableName="users"/>
+    </changeSet>
+    <changeSet id="1796810917864-40" author="chappa">
+        <addForeignKeyConstraint baseColumnNames="bug_id" baseTableName="comments" constraintName="fk_comments_on_bug"
+                                 onDelete="NO ACTION" referencedColumnNames="id" referencedTableName="bugs"/>
+    </changeSet>
+    <changeSet id="1796810917864-41" author="chappa">
+        <addForeignKeyConstraint baseColumnNames="bug_id" baseTableName="commit_references"
+                                 constraintName="fk_commit_references_on_bug" onDelete="NO ACTION"
+                                 referencedColumnNames="id" referencedTableName="bugs"/>
+    </changeSet>
+    <changeSet id="1796810917864-42" author="chappa">
+        <addForeignKeyConstraint baseColumnNames="creator_id" baseTableName="commit_references"
+                                 constraintName="fk_commit_references_on_creator" onDelete="NO ACTION"
+                                 referencedColumnNames="id" referencedTableName="users"/>
+    </changeSet>
+    <changeSet id="1796810917864-43" author="chappa">
+        <addForeignKeyConstraint baseColumnNames="project_id" baseTableName="project_membership"
+                                 constraintName="fk_project_membership_on_project" onDelete="NO ACTION"
+                                 referencedColumnNames="id" referencedTableName="projects"/>
+
+        <sql>
+            CREATE UNIQUE INDEX ux_active_project_manager
+            ON project_membership (project_id)
+            WHERE status = 'ACTIVE' AND role = 'MANAGER';
+        </sql>
+    </changeSet>
+    <changeSet id="1796810917864-44" author="chappa">
+        <addForeignKeyConstraint baseColumnNames="user_id" baseTableName="project_membership"
+                                 constraintName="fk_project_membership_on_user" onDelete="NO ACTION"
+                                 referencedColumnNames="id" referencedTableName="users"/>
+    </changeSet>
+    <changeSet id="1796810917864-45" author="chappa">
+        <addForeignKeyConstraint baseColumnNames="project_id" baseTableName="releases"
+                                 constraintName="fk_releases_on_project" onDelete="NO ACTION" referencedColumnNames="id"
+                                 referencedTableName="projects"/>
+    </changeSet>
+    <changeSet id="1796810917864-46" author="chappa">
+        <addForeignKeyConstraint baseColumnNames="rev" baseTableName="revchanges"
+                                 constraintName="fk_revchanges_on_default_tracking_modified_entities_changelog"
+                                 onDelete="NO ACTION" referencedColumnNames="rev" referencedTableName="revinfo"/>
+    </changeSet>
+    <changeSet id="1796810917864-47" author="chappa">
+        <addForeignKeyConstraint baseColumnNames="bug_id" baseTableName="verifications"
+                                 constraintName="fk_verifications_on_bug" onDelete="NO ACTION"
+                                 referencedColumnNames="id" referencedTableName="bugs"/>
+    </changeSet>
+    <changeSet id="1796810917864-48" author="chappa">
+        <addForeignKeyConstraint baseColumnNames="tester_id" baseTableName="verifications"
+                                 constraintName="fk_verifications_on_tester" onDelete="NO ACTION"
+                                 referencedColumnNames="id" referencedTableName="users"/>
+    </changeSet>
+    <changeSet id="1796810917864-49" author="chappa">
+        <addForeignKeyConstraint baseColumnNames="session_primary_id" baseTableName="spring_session_attributes"
+                                 constraintName="spring_session_attributes_fk" onDelete="CASCADE"
+                                 referencedColumnNames="primary_id" referencedTableName="spring_session"/>
+    </changeSet>
+
+    <changeSet id="1796810917864-50" author="chappa">
+        <sql>
+            ALTER TABLE assignments
+            ADD CONSTRAINT chk_assignment_dates
+            CHECK (ended_at IS NULL OR ended_at >= assigned_at);
+        </sql>
+    </changeSet>
+    <changeSet id="1796810917864-51" author="chappa">
+        <sql>
+            ALTER TABLE assignments
+            ADD CONSTRAINT chk_assignment_status_dates
+            CHECK ((status = 'ACTIVE' AND ended_at IS NULL)
+            OR (status IN ('COMPLETED', 'CANCELLED') AND ended_at IS NOT NULL));
+        </sql>
+    </changeSet>
+    <changeSet id="1796810917864-52" author="chappa">
+        <sql>
+            ALTER TABLE bugs
+            ADD CONSTRAINT chk_bug_deadline
+            CHECK (deadline IS NULL OR deadline >= created_at);
+        </sql>
+    </changeSet>
+    <changeSet id="1796810917864-53" author="chappa">
+        <sql>
+            ALTER TABLE change_history
+            ADD CONSTRAINT chk_change_history_target
+            CHECK ((bug_id IS NOT NULL AND release_id IS NULL)
+            OR (bug_id IS NULL AND release_id IS NOT NULL));
+        </sql>
+    </changeSet>
+    <changeSet id="1796810917864-54" author="chappa">
+        <sql>
+            ALTER TABLE releases
+            ADD CONSTRAINT chk_release_published_date
+            CHECK ((status = 'PUBLISHED' AND released_at IS NOT NULL)
+            OR (status != 'PUBLISHED' AND released_at IS NULL));
+        </sql>
+    </changeSet>
+</databaseChangeLog>

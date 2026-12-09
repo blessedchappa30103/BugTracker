@@ -1,0 +1,87 @@
+name: bugtracker-prod
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: bugtrack
+      POSTGRES_USER: bugtrack
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Password is required}
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bugtrack -d bugtrack"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+    networks:
+      - database
+
+  backend:
+    image: bugtracker-backend:1.0.0
+
+    build:
+      context: ./backend/BugTracker
+      dockerfile: Dockerfile
+
+    restart: unless-stopped
+
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+
+      POSTGRES_USER: bugtrack
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Password is required}
+
+      ADMIN_BOOTSTRAP_ENABLED: ${ADMIN_BOOTSTRAP_ENABLED:-false}
+      ADMIN_FULL_NAME: ${ADMIN_FULL_NAME:-Administrator}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
+
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65.0"
+
+    mem_limit: 1536m
+
+    volumes:
+      - uploads_data:/app/uploads
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    networks:
+      - database
+      - application
+
+  frontend:
+    image: bugtracker-frontend:1.0.0
+
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+
+    restart: unless-stopped
+
+    ports:
+      - "${HTTP_BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-8081}:80"
+
+    depends_on:
+      - backend
+
+    networks:
+      - application
+
+volumes:
+  postgres_data:
+  uploads_data:
+
+networks:
+  database:
+    internal: true
+  application:

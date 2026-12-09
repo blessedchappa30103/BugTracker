@@ -1,0 +1,22 @@
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Backend
+.gradle/
+build/
+uploads/
+
+# Frontend
+node_modules/
+dist/
+.playwright-mcp/
+
+# Logs
+*.log

@@ -1,0 +1,263 @@
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/Inter-Regular.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/Inter-Medium.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/Inter-SemiBold.ttf') format('truetype');
+}
+
+:root {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-synthesis: none;
+  color-scheme: light;
+  color: #1f293b;
+  background: #f5f7fc;
+  --accent: #4569e8;
+  --muted: #6e7a8c;
+  --border: #e5ebf2;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+button, input { font: inherit; }
+button, input, a { -webkit-tap-highlight-color: transparent; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+.app-shell {
+  display: flex;
+  min-height: 100svh;
+  padding: 32px 20px;
+}
+
+.auth-card {
+  width: 540px;
+  min-width: 0;
+  min-height: 652px;
+  margin: auto;
+  padding: 39px 51px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgb(23 36 59 / 12%);
+}
+
+.brand-header { margin-bottom: 33px; }
+.brand {
+  display: inline-block;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 30px;
+}
+.brand-accent {
+  width: 42px;
+  height: 3px;
+  margin-top: 14px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 27px;
+  font-weight: 600;
+  line-height: 31px;
+  overflow-wrap: anywhere;
+}
+
+.form-description {
+  margin: 11px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 25px;
+  margin-top: 38px;
+}
+
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label {
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 15px;
+  text-transform: uppercase;
+}
+
+.field input {
+  display: block;
+  width: 100%;
+  height: 48px;
+  padding: 0 15px;
+  color: #1f293b;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 15px;
+  transition: border-color 150ms, box-shadow 150ms;
+}
+.field input::placeholder { color: #bdc7d4; opacity: 1; }
+.field input:hover { border-color: #bdc7d4; }
+.field input:focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 3px rgb(69 105 232 / 12%);
+}
+.field input[aria-invalid='true'] { border-color: #c24d4d; }
+.field input:disabled { background: #f5f7fc; color: var(--muted); }
+
+.password-input { position: relative; }
+.password-input input { padding-right: 59px; }
+.password-toggle {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 40px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.password-toggle span { font-size: 16px; line-height: 20px; }
+.password-toggle:hover { color: var(--accent); background: #f5f7fc; }
+.field-hint, .field-error { font-size: 10px; line-height: 16px; }
+.field-hint { color: var(--muted); }
+.field-error { color: #a72e2e; }
+.error-message {
+  padding: 12px 15px;
+  color: #a72e2e;
+  background: #fff5f5;
+  border: 1px solid #edc9c9;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.primary-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 9px 11px 10px;
+  color: #fff;
+  background: var(--accent);
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 15px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 150ms;
+}
+/* Keep the action aligned with the Figma frame, without adding unsupported login options. */
+.auth-form > .primary-button { margin-top: 43px; }
+.primary-button:hover { background: #3658d2; text-decoration: none; }
+.primary-button:disabled { opacity: .65; cursor: wait; }
+
+.auth-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 24px;
+  padding-top: 24px;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+  font-size: 10px;
+  line-height: 15px;
+}
+.auth-switch a { font-weight: 500; }
+
+.success-content h1 { line-height: 1.3; }
+.success-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 24px;
+  color: var(--accent);
+  background: #f5f7fc;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.success-icon svg {
+  width: 32px;
+  height: 32px;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.success-content .primary-button { margin-top: 32px; }
+.development-note {
+  margin: 32px 0 0;
+  padding: 16px;
+  color: var(--muted);
+  background: #f5f7fc;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgb(255 255 255 / 40%);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 600px) {
+  .app-shell { padding: 20px 16px; }
+  .auth-card { width: 100%; min-height: 0; padding: 32px 24px 40px; }
+  h1 { font-size: 25px; line-height: 31px; }
+  .auth-form { margin-top: 32px; }
+  .auth-form > .primary-button { min-height: 44px; margin-top: 19px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

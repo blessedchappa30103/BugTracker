@@ -1,0 +1,15 @@
+services:
+  backend:
+    cpus: 1.0
+    mem_limit: 600m
+    environment:
+      JAVA_TOOL_OPTIONS: >-
+        -Xms128m
+        -Xmx256m
+        -XX:+UseSerialGC
+        -XX:ActiveProcessorCount=1
+        -XX:+ExitOnOutOfMemoryError
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "5"
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: "2"
+      SERVER_TOMCAT_THREADS_MAX: "20"
+      SERVER_TOMCAT_THREADS_MIN_SPARE: "2"

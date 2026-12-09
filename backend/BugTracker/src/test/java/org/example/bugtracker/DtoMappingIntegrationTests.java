@@ -1,0 +1,251 @@
+package org.example.bugtracker;
+
+import org.example.bugtracker.entity.*;
+import org.example.bugtracker.entity.enums.*;
+import org.example.bugtracker.repository.*;
+import org.example.bugtracker.security.CustomUserDetails;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.ObjectMapper;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class DtoMappingIntegrationTests {
+    @Autowired private MockMvc mvc;
+    @Autowired private ObjectMapper objectMapper;
+    @Autowired private JdbcTemplate jdbc;
+    @Autowired private UserRepository users;
+    @Autowired private ProjectRepository projects;
+    @Autowired private ProjectMembershipRepository memberships;
+    @Autowired private BugRepository bugs;
+    @Autowired private AssignmentRepository assignments;
+    @Autowired private ChangeHistoryRepository history;
+    @Autowired private ReleaseRepository releases;
+    @Autowired private CommitReferenceRepository references;
+
+    private User author;
+    private User executor;
+    private User manager;
+    private Project project;
+    private Bug bug;
+
+    @BeforeEach
+    void setUp() {
+        author = createUser("Bug author");
+        executor = createUser("Bug executor");
+        manager = createUser("Project manager");
+
+        Project newProject = new Project();
+        newProject.setName("DTO mapping");
+        newProject.setDescription("Project for DTO mapping tests");
+        project = projects.save(newProject);
+
+        addMember(author, ProjectRole.TESTER);
+        addMember(executor, ProjectRole.DEVELOPER);
+        addMember(manager, ProjectRole.MANAGER);
+
+        Bug newBug = new Bug();
+        newBug.setProject(project);
+        newBug.setAuthor(author);
+        newBug.setTitle("Bug DTO");
+        newBug.setDescription("Bug by another member");
+        newBug.setPriority(BugPriority.HIGH);
+        bug = bugs.save(newBug);
+    }
+
+    @AfterEach
+    void cleanUp() {
+        if (bug != null) {
+            jdbc.update("DELETE FROM change_history WHERE bug_id = ?", bug.getId());
+            jdbc.update("DELETE FROM verifications WHERE bug_id = ?", bug.getId());
+            jdbc.update("DELETE FROM assignments WHERE bug_id = ?", bug.getId());
+            jdbc.update("DELETE FROM bug_fix_release WHERE bug_id = ?", bug.getId());
+            jdbc.update("DELETE FROM commit_references WHERE bug_id = ?", bug.getId());
+            jdbc.update("DELETE FROM bugs WHERE id = ?", bug.getId());
+        }
+        if (project != null) {
+            jdbc.update("""
+                    DELETE FROM change_history WHERE release_id IN (SELECT id FROM releases WHERE project_id = ?)
+                    """, project.getId());
+            jdbc.update("DELETE FROM releases WHERE project_id = ?", project.getId());
+            jdbc.update("DELETE FROM project_membership WHERE project_id = ?", project.getId());
+            projects.deleteById(project.getId());
+        }
+        for (User member : new User[]{author, executor, manager}) {
+            if (member != null) {
+                users.deleteById(member.getId());
+            }
+        }
+    }
+
+    @Test
+    void readsBugsMembersAndHistoryWithOtherUsers() throws Exception {
+        history.save(new ChangeHistory("title", "Old", bug.getTitle(), author, bug, null));
+        history.save(new ChangeHistory("status", null, "OPEN", manager, bug, null));
+
+        mvc.perform(get("/api/bugs/{id}", bug.getId()).with(user(new CustomUserDetails(executor))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.authorFullName").value(author.getFullName()))
+                .andExpect(jsonPath("$.createdAt").isNotEmpty());
+        mvc.perform(get("/api/projects/{id}/bugs", project.getId())
+                        .param("query", "Bug DTO").with(user(new CustomUserDetails(executor))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].authorFullName").value(author.getFullName()));
+        mvc.perform(get("/api/projects/{id}/members", project.getId())
+                        .with(user(new CustomUserDetails(executor))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.userFullName == 'Project manager')]").isNotEmpty());
+        mvc.perform(get("/api/bugs/{id}/history", bug.getId()).with(user(new CustomUserDetails(executor))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.changedByFullName == 'Bug author')]").isNotEmpty());
+    }
+
+    @Test
+    void changesBugAndReturnsFreshUpdateTimeAndAuthor() throws Exception {
+        bug.setStatus(BugStatus.PLANNED);
+        bug = bugs.save(bug);
+        assign(manager);
+        Instant previousUpdatedAt = bugs.findById(bug.getId()).orElseThrow().getUpdatedAt();
+
+        mvc.perform(get("/api/projects/{id}/bugs", project.getId())
+                        .param("assignedToMe", "true").with(user(new CustomUserDetails(executor))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].authorFullName").value(author.getFullName()));
+
+        String response = mvc.perform(post("/api/bugs/{id}/start-work", bug.getId())
+                        .with(user(new CustomUserDetails(executor))).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.authorFullName").value(author.getFullName()))
+                .andReturn().getResponse().getContentAsString();
+        Instant responseUpdatedAt = Instant.parse(objectMapper.readTree(response).get("updatedAt").stringValue());
+        Bug saved = bugs.findById(bug.getId()).orElseThrow();
+        assertThat(responseUpdatedAt).isAfter(previousUpdatedAt);
+        assertThat(responseUpdatedAt).isCloseTo(saved.getUpdatedAt(), within(1, ChronoUnit.MICROS));
+
+        mvc.perform(post("/api/bugs/{id}/submit-for-verification", bug.getId())
+                        .with(user(new CustomUserDetails(executor))).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ON_VERIFICATION"));
+        mvc.perform(post("/api/bugs/{id}/verifications", bug.getId())
+                        .with(user(new CustomUserDetails(author))).with(csrf())
+                        .contentType("application/json").content("""
+                                {"result":"FIXED","comment":"Verified"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CLOSED"));
+    }
+
+    @Test
+    void cancelsAssignmentCreatedByAnotherManager() throws Exception {
+        bug.setStatus(BugStatus.PLANNED);
+        bug = bugs.save(bug);
+        assign(author);
+
+        mvc.perform(post("/api/bugs/{id}/assignments/cancel", bug.getId())
+                        .with(user(new CustomUserDetails(manager))).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.executorFullName").value(executor.getFullName()))
+                .andExpect(jsonPath("$.assignedByFullName").value(author.getFullName()))
+                .andExpect(jsonPath("$.assignedAt").isNotEmpty())
+                .andExpect(jsonPath("$.endedAt").isNotEmpty())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+        mvc.perform(get("/api/bugs/{id}/assignments/current", bug.getId())
+                        .with(user(new CustomUserDetails(manager))))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void assignsReleaseAndPreservesNestedReleaseResponse() throws Exception {
+        bug.setStatus(BugStatus.CLOSED);
+        bug = bugs.save(bug);
+
+        Release release = new Release();
+        release.setProject(project);
+        release.setName("DTO release");
+        release.setVersion("1.0");
+        release.setDescription("Planned release");
+        release.setStatus(ReleaseStatus.PLANNED);
+        release = releases.save(release);
+
+        mvc.perform(put("/api/bugs/{bugId}/planned-release/{releaseId}", bug.getId(), release.getId())
+                        .with(user(new CustomUserDetails(manager))).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.authorFullName").value(author.getFullName()))
+                .andExpect(jsonPath("$.plannedReleaseId").value(release.getId().toString()));
+        mvc.perform(post("/api/releases/{releaseId}/bugs/{bugId}", release.getId(), bug.getId())
+                        .with(user(new CustomUserDetails(manager))).with(csrf()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.bugId").value(bug.getId().toString()));
+        mvc.perform(get("/api/releases/{id}", release.getId()).with(user(new CustomUserDetails(manager))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.release.id").value(release.getId().toString()))
+                .andExpect(jsonPath("$.links[0].bugId").value(bug.getId().toString()))
+                .andExpect(jsonPath("$.links[0].status").value("PLANNED"));
+    }
+
+    @Test
+    void updatesReferenceWithAnotherCreator() throws Exception {
+        bug.setStatus(BugStatus.IN_PROGRESS);
+        bug = bugs.save(bug);
+        assign(manager);
+
+        CommitReference reference = new CommitReference();
+        reference.setBug(bug);
+        reference.setCreator(author);
+        reference.setType(CommitReferenceType.COMMIT);
+        reference.setUrl("https://example.test/old-commit");
+        reference = references.save(reference);
+
+        mvc.perform(put("/api/references/{id}", reference.getId())
+                        .with(user(new CustomUserDetails(executor))).with(csrf())
+                        .contentType("application/json").content("""
+                                {"type":"COMMIT","url":"https://example.test/new-commit"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.creatorFullName").value(author.getFullName()))
+                .andExpect(jsonPath("$.url").value("https://example.test/new-commit"))
+                .andExpect(jsonPath("$.addedAt").isNotEmpty());
+    }
+
+    private User createUser(String name) {
+        User member = new User();
+        member.setFullName(name);
+        member.setEmail(UUID.randomUUID() + "@example.test");
+        member.setCredential("Unused");
+        return users.save(member);
+    }
+
+    private void addMember(User member, ProjectRole role) {
+        ProjectMembership membership = new ProjectMembership();
+        membership.setUser(member);
+        membership.setProject(project);
+        membership.setRole(role);
+        memberships.save(membership);
+    }
+
+    private void assign(User assignedBy) {
+        Assignment assignment = new Assignment();
+        assignment.setBug(bug);
+        assignment.setExecutor(executor);
+        assignment.setAssignedBy(assignedBy);
+        assignments.save(assignment);
+    }
+}
