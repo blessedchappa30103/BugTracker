@@ -14,5 +14,5 @@ public interface ProjectMembershipRepository extends JpaRepository<ProjectMember
     Optional<ProjectMembership> findByUserIdAndProjectIdAndStatus(UUID userId, UUID projectId, MembershipStatus status);
     Optional<ProjectMembership> findByProjectIdAndRoleAndStatus(UUID projectId, ProjectRole role, MembershipStatus status);
     @EntityGraph(attributePaths = "user")
-    List<ProjectMembership> findAllByProjectId(UUID projectId);
+    List<ProjectMembership> findAllByProjectIdAndStatus(UUID projectId, MembershipStatus status);
 }

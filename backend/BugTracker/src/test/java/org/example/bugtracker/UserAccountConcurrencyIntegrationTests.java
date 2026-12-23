@@ -284,7 +284,8 @@ class UserAccountConcurrencyIntegrationTests {
 
         get(administrator);
         assertThatThrownBy(() -> get(request)).hasCauseInstanceOf(IllegalArgumentException.class);
-        assertThat(memberships.findAllByProjectId(project.getId())).hasSize(2);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM project_membership WHERE project_id = ?",
+                Integer.class, project.getId())).isEqualTo(2);
         assertThat(memberships.findByProjectIdAndRoleAndStatus(
                 project.getId(), ProjectRole.MANAGER, MembershipStatus.ACTIVE
         ).orElseThrow().getUser().getId()).isEqualTo(manager.getId());

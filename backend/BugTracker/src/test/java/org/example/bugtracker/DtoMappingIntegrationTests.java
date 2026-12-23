@@ -118,6 +118,61 @@ class DtoMappingIntegrationTests {
     }
 
     @Test
+    void listsOnlyCurrentMembershipsAndPreservesRoleHistory() throws Exception {
+        String path = "/api/projects/" + project.getId() + "/members";
+        setMembership(path, ProjectRole.TESTER, MembershipStatus.ACTIVE);
+        String developer = setMembership(path, ProjectRole.DEVELOPER, MembershipStatus.ACTIVE);
+        assertThat(setMembership(path, ProjectRole.DEVELOPER, MembershipStatus.ACTIVE)).isEqualTo(developer);
+
+        mvc.perform(get(path).with(user(new CustomUserDetails(manager))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[?(@.status == 'INACTIVE')]").isEmpty())
+                .andExpect(jsonPath("$[?(@.id == '%s')].role".formatted(developer)).value("DEVELOPER"));
+
+        setMembership(path, ProjectRole.DEVELOPER, MembershipStatus.INACTIVE);
+        mvc.perform(get(path).with(user(new CustomUserDetails(manager))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+        mvc.perform(get(path).with(user(new CustomUserDetails(executor))))
+                .andExpect(status().isForbidden());
+
+        String rejoined = setMembership(path, ProjectRole.TESTER, MembershipStatus.ACTIVE);
+        assertThat(rejoined).isNotEqualTo(developer);
+        assertThat(jdbc.queryForList("""
+                SELECT role FROM project_membership
+                WHERE project_id = ? AND user_id = ? AND status = 'INACTIVE' AND left_at IS NOT NULL
+                ORDER BY joined_at
+                """, String.class, project.getId(), executor.getId()))
+                .containsExactly("DEVELOPER", "TESTER", "DEVELOPER");
+
+        manager.setSystemRole(SystemRole.GLOBAL_ADMIN);
+        manager = users.save(manager);
+        mvc.perform(put("/api/projects/{id}/manager/{userId}", project.getId(), executor.getId())
+                        .with(user(new CustomUserDetails(manager))).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("MANAGER"));
+        mvc.perform(get(path).with(user(new CustomUserDetails(executor))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[?(@.role == 'MANAGER')].userId").value(executor.getId().toString()));
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM project_membership
+                WHERE project_id = ? AND status = 'INACTIVE' AND left_at IS NOT NULL
+                """, Integer.class, project.getId())).isEqualTo(5);
+    }
+
+    private String setMembership(String path, ProjectRole role, MembershipStatus status) throws Exception {
+        String response = mvc.perform(put(path).with(user(new CustomUserDetails(manager))).with(csrf())
+                        .contentType("application/json").content("""
+                                {"userId":"%s","role":"%s","status":"%s"}
+                                """.formatted(executor.getId(), role, status)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response).get("id").stringValue();
+    }
+
+    @Test
     void changesBugAndReturnsFreshUpdateTimeAndAuthor() throws Exception {
         bug.setStatus(BugStatus.PLANNED);
         bug = bugs.save(bug);

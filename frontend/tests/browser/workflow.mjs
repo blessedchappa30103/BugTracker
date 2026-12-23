@@ -278,11 +278,14 @@ try {
   await row(manager, 'Updated outsider').getByRole('button', { name: 'Изменить участие' }).click()
   await select(manager, 'Роль', 'DEVELOPER')
   await afterApi(manager, api + '/members', 'PUT', () => click(manager, 'Сохранить'), 200)
+  await manager.reload()
   await row(manager, 'Updated outsider').filter({
     has: manager.locator('td > .badge-developer'),
   }).getByRole('button', { name: 'Изменить участие' }).click()
+  assert.equal(await row(manager, 'Updated outsider').count(), 1)
   await select(manager, 'Членство', 'INACTIVE')
   await afterApi(manager, api + '/members', 'PUT', () => click(manager, 'Сохранить'), 200)
+  await row(manager, 'Updated outsider').waitFor({ state: 'detached' })
 
   await open(tester, base + '/bugs')
   await click(tester, 'Создать баг')

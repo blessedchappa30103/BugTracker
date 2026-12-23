@@ -50,7 +50,7 @@ All paths in the following table are relative to `/api`.
 | `/login`, session guard, workspace, `/profile` | `POST /auth/login`, `GET /auth/me`, `POST /auth/logout`, `POST /auth/change-password` |
 | `/projects`, project picker | `GET /projects` |
 | `/projects/:projectId` | `GET/PUT /projects/{projectId}`, `GET /projects/{projectId}/membership`. Dashboard reads project bugs and releases. |
-| Project members | `GET/PUT /projects/{projectId}/members`. Change role or deactivate through the membership form. |
+| Project members | `GET/PUT /projects/{projectId}/members`. The list contains active memberships. Role changes and deactivation retain historical memberships in the database. |
 | `/admin`, `/admin/users` | `GET/POST /users`, `PUT /users/{userId}`, `PATCH /users/{userId}/active`, `PATCH /users/{userId}/locked` |
 | `/admin/projects` | `GET /admin/projects`, `POST /projects`, `PUT /projects/{projectId}/manager/{userId}`, `POST /projects/{projectId}/archive` |
 | Project bugs | `GET/POST /projects/{projectId}/bugs`. Query parameters are `status`, `priority`, `query` and `assignedToMe`. |

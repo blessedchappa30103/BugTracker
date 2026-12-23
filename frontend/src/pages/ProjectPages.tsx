@@ -84,10 +84,9 @@ export function MembersPage() {
   const [editing, setEditing] = useState('')
   const [query, setQuery] = useState('')
   const [role, setRole] = useState('')
-  const [status, setStatus] = useState('')
-  const matches = resource.data?.filter(item => (!status || item.status === status) && (!role || item.role === role)
+  const active = resource.data
+  const matches = active?.filter(item => (!role || item.role === role)
     && `${item.userFullName} ${item.userId}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
-  const active = resource.data?.filter(item => item.status === 'ACTIVE')
   const save = (userId: string, role: ProjectRole, status: Membership['status']) => mutate(path, 'PUT', { userId, role, status })
 
   return <>
@@ -109,14 +108,13 @@ export function MembersPage() {
     <div className="filters panel">
       <label>Поиск<input type="search" placeholder="Имя или ID" value={query} onChange={event => setQuery(event.target.value)} /></label>
       <label>Роль<select value={role} onChange={event => setRole(event.target.value)}><option value="">Все роли</option><Options values={projectRoles} /></select></label>
-      <label>Статус<select value={status} onChange={event => setStatus(event.target.value)}><option value="">Все</option><option value="ACTIVE">Активные</option><option value="INACTIVE">Неактивные</option></select></label>
     </div>
     {matches && <Card title="Участники">{matches.length === 0 ? <p className="muted">Участники не найдены.</p> : <div className="table-scroll"><table>
       <thead><tr><th>Участник</th><th>Роль</th><th>Дата вступления</th><th>Статус</th>{manager && <th>Действия</th>}</tr></thead>
       <tbody>{matches.map(member => <tr key={member.id}>
         <td><strong>{member.userFullName}</strong><br /><code>{member.userId}</code></td>
         <td><Badge value={member.role} /></td><td>{date(member.joinedAt)}</td><td><Badge value={member.status} /></td>
-        {manager && <td>{member.status === 'ACTIVE' && member.role !== 'MANAGER' && <>
+        {manager && <td>{member.role !== 'MANAGER' && <>
           <button className="button" onClick={() => setEditing(editing === member.id ? '' : member.id)}>Изменить участие</button>
           {editing === member.id && <Form after={() => { setEditing(''); resource.reload() }} onSave={data =>
             field(data, 'membershipStatus') === 'INACTIVE'

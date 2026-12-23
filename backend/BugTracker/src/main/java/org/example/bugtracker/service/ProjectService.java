@@ -67,7 +67,7 @@ public class ProjectService {
         findProject(projectId);
         requireAccess(accessControlService.checkProjectMember(user, projectId)
         );
-        return projectMembershipRepository.findAllByProjectId(projectId)
+        return projectMembershipRepository.findAllByProjectIdAndStatus(projectId, MembershipStatus.ACTIVE)
                 .stream()
                 .map(MembershipResponse::mapToResponse)
                 .toList();
