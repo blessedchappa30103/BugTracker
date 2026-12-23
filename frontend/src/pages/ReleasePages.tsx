@@ -4,7 +4,7 @@ import { get, mutate } from '../api/client'
 import type { Bug, Change, Release, ReleaseData, ReleaseDetails as ReleaseDetailsData } from '../api/types'
 import type { ProjectContext } from '../components/Workspace'
 import {
-  Badge, Card, date, field, Form, History, instant, localDate, Options, PageHeading,
+  Badge, Card, date, field, Form, History, instant, LimitedTextarea, localDate, MAX_SEARCH_LENGTH, Options, PageHeading,
   releaseStatuses, ResourceStatus, shortId, useAction, useResource,
 } from '../components/WorkspaceUI'
 
@@ -19,7 +19,7 @@ function ReleaseForm({ release, onSave, after }: {
   })}>
     <label>Версия<input name="version" defaultValue={release?.version} maxLength={255} required /></label>
     <label>Название<input name="name" defaultValue={release?.name} maxLength={255} required /></label>
-    <label>Описание<textarea name="description" defaultValue={release?.description} required /></label>
+    <LimitedTextarea label="Описание" name="description" defaultValue={release?.description} maxLength={5000} required />
     <label>Планируемая дата<input type="datetime-local" name="plannedDate" defaultValue={localDate(release?.plannedDate ?? null)} /></label>
   </Form>
 }
@@ -60,7 +60,7 @@ export function ReleasesPage() {
       <label>Статус<select value={status} onChange={event => setStatus(event.target.value)}><option value="">Все статусы</option>
         <Options values={releaseStatuses} />
       </select></label>
-      <label className="filter-search">Поиск<input type="search" placeholder="Название или версия" value={query}
+      <label className="filter-search">Поиск<input type="search" maxLength={MAX_SEARCH_LENGTH} placeholder="Название или версия" value={query}
         onChange={event => setQuery(event.target.value)} /></label>
       <label>Сортировка<select value={order} onChange={event => setOrder(event.target.value)}>
         <option value="upcoming">Сначала ранние даты</option><option value="latest">Сначала поздние даты</option>
@@ -148,7 +148,7 @@ function ReleaseDetails({ id, info }: { id: string; info: ProjectContext }) {
       <Card title="Состав релиза">
         <ResourceStatus resource={bugs} />
         {canEdit && candidates && <>
-          <label className="input-label">Поиск багов<input type="search" value={query} onChange={event => setQuery(event.target.value)}
+          <label className="input-label">Поиск багов<input type="search" maxLength={MAX_SEARCH_LENGTH} value={query} onChange={event => setQuery(event.target.value)}
             placeholder="Название или ID" /></label>
           {candidates.length ? <Form label="Добавить баг" after={() => { setQuery(''); reload() }}
             onSave={data => mutate(`${path}/bugs/${field(data, 'bugId')}`, 'POST')}>

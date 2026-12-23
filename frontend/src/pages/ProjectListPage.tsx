@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { get } from '../api/client'
 import type { Project } from '../api/types'
-import { Badge, Card, date, PageHeading, ResourceStatus, useResource } from '../components/WorkspaceUI'
+import { Badge, Card, date, MAX_SEARCH_LENGTH, PageHeading, ResourceStatus, useResource } from '../components/WorkspaceUI'
 
 export function ProjectListPage() {
   const projects = useResource('my-projects', () => get<Project[]>('/api/projects'))
@@ -13,7 +13,7 @@ export function ProjectListPage() {
   return <>
     <PageHeading title="Проекты" description="Рабочие пространства, в которых вы участвуете" />
     <div className="filters panel">
-      <label>Поиск<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Название проекта" /></label>
+      <label>Поиск<input type="search" maxLength={MAX_SEARCH_LENGTH} value={query} onChange={event => setQuery(event.target.value)} placeholder="Название проекта" /></label>
       <label>Статус<select value={status} onChange={event => setStatus(event.target.value)}>
         <option value="">Все статусы</option><option value="ACTIVE">Активные</option><option value="ARCHIVED">Архивные</option>
       </select></label>

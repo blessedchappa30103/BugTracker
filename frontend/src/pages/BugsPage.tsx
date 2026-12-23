@@ -4,7 +4,7 @@ import { get, mutate, request } from '../api/client'
 import type { Assignment, Bug, BugData, BugPriority, Membership } from '../api/types'
 import type { ProjectContext } from '../components/Workspace'
 import {
-  Badge, bugStatuses, Card, date, field, Form, Options, PageHeading,
+  Badge, bugStatuses, Card, date, field, Form, LimitedTextarea, MAX_SEARCH_LENGTH, Options, PageHeading,
   priorities, ResourceStatus, shortId, useResource,
 } from '../components/WorkspaceUI'
 
@@ -22,11 +22,11 @@ export function BugForm({ bug, onSave, after }: {
     deadline: bug?.deadline ?? null,
   })}>
     <label>Название<input name="title" defaultValue={bug?.title} required maxLength={255} /></label>
-    <label>Описание<textarea name="description" defaultValue={bug?.description ?? ''} required /></label>
+    <LimitedTextarea label="Описание" name="description" defaultValue={bug?.description} maxLength={10000} required />
     <label>Приоритет<select name="priority" defaultValue={bug?.priority ?? 'MEDIUM'}><Options values={priorities} /></select></label>
-    <label>Шаги воспроизведения<textarea name="stepsToReproduce" defaultValue={bug?.stepsToReproduce ?? ''} /></label>
-    <label>Ожидаемый результат<textarea name="expectedResult" defaultValue={bug?.expectedResult ?? ''} /></label>
-    <label>Фактический результат<textarea name="actualResult" defaultValue={bug?.actualResult ?? ''} /></label>
+    <LimitedTextarea label="Шаги воспроизведения" name="stepsToReproduce" defaultValue={bug?.stepsToReproduce} maxLength={10000} />
+    <LimitedTextarea label="Ожидаемый результат" name="expectedResult" defaultValue={bug?.expectedResult} maxLength={5000} />
+    <LimitedTextarea label="Фактический результат" name="actualResult" defaultValue={bug?.actualResult} maxLength={5000} />
   </Form>
 }
 
@@ -62,7 +62,7 @@ export function BugsPage() {
       <label>Приоритет<select value={params.get('priority') ?? ''} onChange={event => filter('priority', event.target.value)}>
         <option value="">Все приоритеты</option><Options values={priorities} />
       </select></label>
-      <label className="filter-search">Поиск<input type="search" value={params.get('query') ?? ''} placeholder="Название или описание"
+      <label className="filter-search">Поиск<input type="search" maxLength={MAX_SEARCH_LENGTH} value={params.get('query') ?? ''} placeholder="Название или описание"
         onChange={event => filter('query', event.target.value)} /></label>
       <label className="check"><input type="checkbox" checked={params.get('assignedToMe') === 'true'}
         onChange={event => filter('assignedToMe', event.target.checked ? 'true' : '')} /> Назначены мне</label>
@@ -134,7 +134,7 @@ export function AssignmentsPage() {
     <div className="filters panel">
       <label>Приоритет<select value={priority} onChange={event => setPriority(event.target.value)}>
         <option value="">Все приоритеты</option><Options values={priorities} /></select></label>
-      <label className="filter-search">Поиск<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
+      <label className="filter-search">Поиск<input type="search" maxLength={MAX_SEARCH_LENGTH} value={query} onChange={event => setQuery(event.target.value)} /></label>
     </div>
     <ResourceStatus resource={list} />
     <div className="detail-columns">

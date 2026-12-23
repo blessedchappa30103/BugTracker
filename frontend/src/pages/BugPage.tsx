@@ -3,7 +3,7 @@ import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom
 import { get, mutate, request } from '../api/client'
 import type { Assignment, Bug, Change, Membership, Release, Verification, VerificationResult } from '../api/types'
 import type { ProjectContext } from '../components/Workspace'
-import { Badge, Card, date, field, Form, History, instant, localDate, PageHeading, ResourceStatus, shortId, useAction, useResource } from '../components/WorkspaceUI'
+import { Badge, Card, date, field, Form, History, instant, LimitedTextarea, localDate, PageHeading, ResourceStatus, shortId, useAction, useResource } from '../components/WorkspaceUI'
 import { AssignmentForm, BugForm } from './BugsPage'
 import { BugDiscussion, BugReferences, VerificationHistory } from './BugContent'
 
@@ -94,7 +94,7 @@ function BugDetails({ bugId, info }: { bugId: string; info: ProjectContext }) {
           if (result !== 'FIXED' && result !== 'NOT_FIXED') throw new Error('Выберите результат проверки.')
           return mutate(path + '/verifications', 'POST', { result, comment: field(data, 'comment') || null })
         }}>
-          <label>Комментарий тестировщика<textarea name="comment" /></label>
+          <LimitedTextarea label="Комментарий тестировщика" name="comment" maxLength={5000} />
         </Form></Card>}
         <VerificationHistory entries={verifications} />
       </div>

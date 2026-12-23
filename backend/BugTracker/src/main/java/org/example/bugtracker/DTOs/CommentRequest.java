@@ -1,8 +1,9 @@
 package org.example.bugtracker.DTOs;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 public record CommentRequest(
-        @NotBlank String content
+        @NotBlank @Size(max = 5000) String content
 ) {
 }

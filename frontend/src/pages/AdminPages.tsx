@@ -3,7 +3,7 @@ import { Link, Navigate, Outlet } from 'react-router-dom'
 import { get, mutate } from '../api/client'
 import type { AdminUser, Project, SystemRole } from '../api/types'
 import { useSessionUser } from '../components/RequireSession'
-import { Badge, Card, date, field, Form, Options, PageHeading, ResourceStatus, useAction, useResource } from '../components/WorkspaceUI'
+import { Badge, Card, date, field, Form, MAX_SEARCH_LENGTH, Options, PageHeading, ResourceStatus, useAction, useResource } from '../components/WorkspaceUI'
 import { ProjectForm } from './ProjectPages'
 
 export function AdminRoute() {
@@ -77,7 +77,7 @@ export function AdminUsers() {
       <Card className="stat">Заблокированных<strong>{users.data.filter(item => item.locked).length}</strong></Card></div>}
     {adding && <Card title="Новый пользователь">{userForm()}</Card>}
     <div className="filters panel">
-      <label>Поиск<input type="search" placeholder="Имя, email или ID" value={query} onChange={event => setQuery(event.target.value)} /></label>
+      <label>Поиск<input type="search" maxLength={MAX_SEARCH_LENGTH} placeholder="Имя, email или ID" value={query} onChange={event => setQuery(event.target.value)} /></label>
       <label>Системная роль<select value={role} onChange={event => setRole(event.target.value)}><option value="">Все роли</option><Options values={systemRoles} /></select></label>
       <label>Состояние<select value={status} onChange={event => setStatus(event.target.value)}>
         <option value="">Все</option><option value="ACTIVE">Активные</option><option value="INACTIVE">Неактивные</option><option value="LOCKED">Заблокированные</option>
@@ -132,7 +132,7 @@ export function AdminProjects() {
     {adding && <Card title="Новый проект"><ProjectForm onSave={data => mutate('/api/projects', 'POST', data)}
       after={() => { setAdding(false); projects.reload() }} /></Card>}
     <div className="filters panel">
-      <label>Поиск<input type="search" placeholder="Название проекта" value={query} onChange={event => setQuery(event.target.value)} /></label>
+      <label>Поиск<input type="search" maxLength={MAX_SEARCH_LENGTH} placeholder="Название проекта" value={query} onChange={event => setQuery(event.target.value)} /></label>
       <label>Статус<select value={status} onChange={event => setStatus(event.target.value)}>
         <option value="">Все статусы</option><option value="ACTIVE">Активные</option><option value="ARCHIVED">Архивные</option>
       </select></label>

@@ -86,6 +86,64 @@ export function Form({ children, onSave, label = 'Сохранить', after, cl
   </form>
 }
 
+export const MAX_SEARCH_LENGTH = 255
+
+export function LimitedTextarea({ label, maxLength, defaultValue, ...props }: {
+  label: string
+  name: string
+  maxLength: number
+  defaultValue?: string | null
+  required?: boolean
+  placeholder?: string
+}) {
+  const id = useId()
+  const input = useRef<HTMLTextAreaElement>(null)
+  const [length, setLength] = useState(defaultValue?.length ?? 0)
+  const [pasteRejected, setPasteRejected] = useState(false)
+  const tooLong = length > maxLength
+  const limitMessage = `Сократите текст до ${maxLength} символов.`
+
+  useEffect(() => {
+    input.current?.setCustomValidity(tooLong ? limitMessage : '')
+  }, [tooLong, limitMessage])
+
+  useEffect(() => {
+    const textarea = input.current
+    const form = textarea?.form
+    if (!textarea || !form) return
+    setLength(textarea.value.length)
+    const reset = () => {
+      setLength(textarea.defaultValue.length)
+      setPasteRejected(false)
+    }
+    form.addEventListener('reset', reset)
+    return () => form.removeEventListener('reset', reset)
+  }, [])
+
+  return <div className="text-field">
+    <label htmlFor={id}>{label}</label>
+    <textarea {...props} id={id} ref={input} defaultValue={defaultValue ?? ''} maxLength={maxLength}
+      aria-invalid={tooLong} aria-describedby={`${id}-length`}
+      onChange={event => {
+        setLength(event.currentTarget.value.length)
+        setPasteRejected(false)
+      }}
+      onPaste={event => {
+        const { value, selectionStart, selectionEnd } = event.currentTarget
+        const pasted = event.clipboardData.getData('text').replace(/\r\n?/g, '\n')
+        if (value.length - (selectionEnd - selectionStart) + pasted.length > maxLength) {
+          event.preventDefault()
+          setPasteRejected(true)
+        }
+      }} />
+    <small id={`${id}-length`} className={tooLong || pasteRejected ? 'error-message' : 'muted'}>
+      {length} / {maxLength}
+      {tooLong && ` · ${limitMessage}`}
+      {pasteRejected && ` · Вставка отменена. Максимум ${maxLength} символов.`}
+    </small>
+  </div>
+}
+
 export function PageHeading({ title, description, children }: { title: string; description?: string; children?: ReactNode }) {
   return <header className="page-heading"><div><h1>{title}</h1>{description && <p>{description}</p>}</div>{children}</header>
 }
@@ -211,7 +269,7 @@ export function History({ changes, kind, previewCount }: {
           <img className="history-marker" src={`/design/history-${historyMarker(change)}.svg`} alt="" />
           <div><strong>{change.changedByFullName}</strong><time dateTime={change.changedAt}>{date(change.changedAt)}</time></div>
           <p><strong>{label}</strong></p>
-          <p className={limited ? 'muted preserve' : 'muted'}>{historyValue(change.oldValue, values)} → {historyValue(change.newValue, values)}</p>
+          <p className="muted preserve">{historyValue(change.oldValue, values)} → {historyValue(change.newValue, values)}</p>
         </li>
       })}
     </ul>

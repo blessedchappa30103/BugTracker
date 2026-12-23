@@ -8,6 +8,8 @@ import org.example.bugtracker.service.FileStorageService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -15,6 +17,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
@@ -22,6 +26,10 @@ import java.time.temporal.ChronoUnit;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -56,6 +64,7 @@ class DtoMappingIntegrationTests {
     private User manager;
     private Project project;
     private Bug bug;
+    private final List<UUID> createdBugs = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
@@ -83,15 +92,17 @@ class DtoMappingIntegrationTests {
 
     @AfterEach
     void cleanUp() {
-        if (bug != null) {
-            jdbc.queryForList("DELETE FROM attachments WHERE bug_id = ? RETURNING file_ref", UUID.class, bug.getId())
+        if (bug != null) createdBugs.add(bug.getId());
+        for (UUID bugId : createdBugs) {
+            jdbc.queryForList("DELETE FROM attachments WHERE bug_id = ? RETURNING file_ref", UUID.class, bugId)
                     .forEach(fileStorage::removeFile);
-            jdbc.update("DELETE FROM change_history WHERE bug_id = ?", bug.getId());
-            jdbc.update("DELETE FROM verifications WHERE bug_id = ?", bug.getId());
-            jdbc.update("DELETE FROM assignments WHERE bug_id = ?", bug.getId());
-            jdbc.update("DELETE FROM bug_fix_release WHERE bug_id = ?", bug.getId());
-            jdbc.update("DELETE FROM commit_references WHERE bug_id = ?", bug.getId());
-            jdbc.update("DELETE FROM bugs WHERE id = ?", bug.getId());
+            jdbc.update("DELETE FROM change_history WHERE bug_id = ?", bugId);
+            jdbc.update("DELETE FROM comments WHERE bug_id = ?", bugId);
+            jdbc.update("DELETE FROM verifications WHERE bug_id = ?", bugId);
+            jdbc.update("DELETE FROM assignments WHERE bug_id = ?", bugId);
+            jdbc.update("DELETE FROM bug_fix_release WHERE bug_id = ?", bugId);
+            jdbc.update("DELETE FROM commit_references WHERE bug_id = ?", bugId);
+            jdbc.update("DELETE FROM bugs WHERE id = ?", bugId);
         }
         if (project != null) {
             jdbc.update("""
@@ -230,6 +241,141 @@ class DtoMappingIntegrationTests {
         try (var files = Files.list(storagePath)) {
             return files.collect(Collectors.toSet());
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"description,10000", "stepsToReproduce,10000", "expectedResult,5000", "actualResult,5000"})
+    void enforcesBugTextLimitsOnCreateAndUpdate(String field, int maximum) throws Exception {
+        String create = "/api/projects/" + project.getId() + "/bugs";
+        String update = "/api/bugs/" + bug.getId();
+        Map<String, String> data = new HashMap<>(Map.of("title", bug.getTitle(), "description", "QA", "priority", "HIGH"));
+        for (String value : List.of("x", "Ж", "😀", textAt(maximum - 1), textAt(maximum))) {
+            data.put(field, value);
+            createdBugs.add(createdId(json(post(create), author, data).andExpect(jsonPath("$." + field).value(value))));
+            json(put(update), author, data).andExpect(status().isOk()).andExpect(jsonPath("$." + field).value(value));
+        }
+        data.put(field, textAt(maximum + 1));
+        expectLimitError(json(post(create), author, data), field, maximum);
+        expectLimitError(json(put(update), author, data), field, maximum);
+        mvc.perform(get(update).with(user(new CustomUserDetails(author))))
+                .andExpect(jsonPath("$." + field).value(textAt(maximum)));
+
+        for (String blank : List.of("", "   ")) {
+            data.put(field, blank);
+            if (field.equals("description")) {
+                json(post(create), author, data).andExpect(status().isBadRequest());
+                json(put(update), author, data).andExpect(status().isBadRequest());
+            } else {
+                createdBugs.add(createdId(json(post(create), author, data)));
+                json(put(update), author, data).andExpect(status().isOk()).andExpect(jsonPath("$." + field).value(blank));
+            }
+        }
+    }
+
+    @Test
+    void enforcesCommentAndReleaseLimitsOnCreateAndUpdate() throws Exception {
+        String comments = "/api/bugs/" + bug.getId() + "/comments";
+        String projectReleases = "/api/projects/" + project.getId() + "/releases";
+        UUID comment = createdId(json(post(comments), author, Map.of("content", "x")));
+        UUID release = createdId(json(post(projectReleases), manager, releaseData("initial", "Ж")));
+        for (String value : List.of("x", "Ж", "😀", textAt(4999), textAt(5000))) {
+            json(post(comments), author, Map.of("content", value)).andExpect(status().isCreated());
+            json(put("/api/comments/{id}", comment), author, Map.of("content", value))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.content").value(value));
+            json(post(projectReleases), manager, releaseData(UUID.randomUUID().toString(), value))
+                    .andExpect(status().isCreated());
+            json(put("/api/releases/{id}", release), manager, releaseData("initial", value))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.description").value(value));
+        }
+        expectLimitError(json(post(comments), author, Map.of("content", textAt(5001))), "content", 5000);
+        expectLimitError(json(put("/api/comments/{id}", comment), author, Map.of("content", textAt(5001))), "content", 5000);
+        expectLimitError(json(post(projectReleases), manager, releaseData("rejected", textAt(5001))), "description", 5000);
+        expectLimitError(json(put("/api/releases/{id}", release), manager, releaseData("initial", textAt(5001))), "description", 5000);
+        for (String blank : List.of("", "   ")) {
+            json(post(comments), author, Map.of("content", blank)).andExpect(status().isBadRequest());
+            json(put("/api/comments/{id}", comment), author, Map.of("content", blank)).andExpect(status().isBadRequest());
+            json(post(projectReleases), manager, releaseData("rejected", blank)).andExpect(status().isBadRequest());
+            json(put("/api/releases/{id}", release), manager, releaseData("initial", blank)).andExpect(status().isBadRequest());
+        }
+        assertThat(jdbc.queryForObject("SELECT content FROM comments WHERE id = ?", String.class, comment))
+                .isEqualTo(textAt(5000));
+        assertThat(jdbc.queryForObject("SELECT description FROM releases WHERE id = ?", String.class, release))
+                .isEqualTo(textAt(5000));
+    }
+
+    @Test
+    void validatesVerificationCommentsAndSearchBeforeChangingState() throws Exception {
+        bug.setStatus(BugStatus.ON_VERIFICATION);
+        bugs.save(bug);
+        assign(manager);
+        String path = "/api/bugs/" + bug.getId();
+        expectLimitError(json(post(path + "/verifications"), author,
+                Map.of("result", "NOT_FIXED", "comment", textAt(5001))), "comment", 5000);
+        assertThat(bugs.findById(bug.getId()).orElseThrow().getStatus()).isEqualTo(BugStatus.ON_VERIFICATION);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM verifications WHERE bug_id = ?", Long.class, bug.getId()))
+                .isZero();
+        for (String value : List.of("", "   ", "x", "Ж", "😀", textAt(4999), textAt(5000))) {
+            json(post(path + "/verifications"), author, Map.of("result", "NOT_FIXED", "comment", value))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("IN_PROGRESS"));
+            mvc.perform(post(path + "/submit-for-verification").with(user(new CustomUserDetails(executor))).with(csrf()))
+                    .andExpect(status().isOk());
+        }
+        String search = "/api/projects/" + project.getId() + "/bugs";
+        for (String query : List.of("", "   ", "x", "Ж", "😀", textAt(254), textAt(255))) {
+            mvc.perform(get(search).param("query", query).with(user(new CustomUserDetails(author))))
+                    .andExpect(status().isOk());
+        }
+        expectLimitError(mvc.perform(get(search).param("query", textAt(256)).with(user(new CustomUserDetails(author)))),
+                "query", 255);
+    }
+
+    @Test
+    void readsAndShortensLegacyTextWithoutLosingTheOriginalInHistory() throws Exception {
+        String oldDescription = textAt(10001);
+        String oldComment = textAt(5001);
+        String path = "/api/bugs/" + bug.getId();
+        UUID comment = createdId(json(post(path + "/comments"), author, Map.of("content", "Short")));
+        UUID release = createdId(json(post("/api/projects/{id}/releases", project.getId()), manager, releaseData("1", "Short")));
+        jdbc.update("UPDATE bugs SET description = ? WHERE id = ?", oldDescription, bug.getId());
+        jdbc.update("UPDATE comments SET content = ? WHERE id = ?", oldComment, comment);
+        jdbc.update("UPDATE releases SET description = ? WHERE id = ?", oldComment, release);
+        mvc.perform(get(path).with(user(new CustomUserDetails(author))))
+                .andExpect(jsonPath("$.description").value(oldDescription));
+        mvc.perform(get(path + "/comments").with(user(new CustomUserDetails(author))))
+                .andExpect(jsonPath("$[0].content").value(oldComment));
+        mvc.perform(get("/api/releases/{id}", release).with(user(new CustomUserDetails(manager))))
+                .andExpect(jsonPath("$.release.description").value(oldComment));
+        json(put(path), author, Map.of("title", bug.getTitle(), "description", "Short", "priority", "HIGH"))
+                .andExpect(status().isOk());
+        json(put("/api/comments/{id}", comment), author, Map.of("content", "Short")).andExpect(status().isOk());
+        json(put("/api/releases/{id}", release), manager, releaseData("1", "Short")).andExpect(status().isOk());
+        assertThat(jdbc.queryForList("SELECT old_value FROM change_history WHERE bug_id = ?", String.class, bug.getId()))
+                .contains(oldDescription, oldComment);
+        assertThat(jdbc.queryForList("SELECT old_value FROM change_history WHERE release_id = ?", String.class, release))
+                .contains(oldComment);
+    }
+
+    private ResultActions json(MockHttpServletRequestBuilder request, User actor, Map<String, String> body) throws Exception {
+        return mvc.perform(request.with(user(new CustomUserDetails(actor))).with(csrf())
+                .contentType("application/json").content(objectMapper.writeValueAsBytes(body)));
+    }
+
+    private UUID createdId(ResultActions result) throws Exception {
+        return UUID.fromString(objectMapper.readTree(result.andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString()).get("id").stringValue());
+    }
+
+    private void expectLimitError(ResultActions result, String field, int maximum) throws Exception {
+        result.andExpect(status().isBadRequest()).andExpect(jsonPath("$.message", containsString(field)))
+                .andExpect(jsonPath("$.message", containsString(Integer.toString(maximum))));
+    }
+
+    private Map<String, String> releaseData(String version, String description) {
+        return Map.of("name", "QA release", "version", version, "description", description);
+    }
+
+    private String textAt(int length) {
+        return "Тa😀" + "x".repeat(length - 4);
     }
 
     @Test

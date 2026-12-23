@@ -416,6 +416,10 @@ public class BugService {
                 )
         );
 
+        if (filter != null && filter.query() != null && filter.query().length() > 255) {
+            throw new IllegalArgumentException("Search query must not exceed 255 characters");
+        }
+
         Specification<Bug> specification =
                 (root, query, cb) -> {
                     root.fetch("author");

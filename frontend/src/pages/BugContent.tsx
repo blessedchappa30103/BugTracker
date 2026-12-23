@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { downloadAttachment, get, mutate } from '../api/client'
 import type { Attachment, Comment, Reference, ReferenceData, ReferenceType, Verification } from '../api/types'
-import { Badge, Card, date, ExternalLink, field, Form, ResourceStatus, useAction, useResource } from '../components/WorkspaceUI'
+import { Badge, Card, date, ExternalLink, field, Form, LimitedTextarea, ResourceStatus, useAction, useResource } from '../components/WorkspaceUI'
 
 const attachmentExtensions = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.pdf', '.txt', '.log', '.csv', '.json', '.xml', '.zip', '.mp4', '.webm']
 const maxAttachmentSize = 20 * 1024 * 1024
@@ -9,6 +9,7 @@ const maxAttachmentSize = 20 * 1024 * 1024
 function attachmentError(file: File | null) {
   if (!file?.size) return 'Выберите непустой файл.'
   if (file.size > maxAttachmentSize) return 'Максимальный размер файла — 20 МиБ.'
+  if (file.name.length > 255) return 'Имя файла должно содержать не более 255 символов.'
   const dot = file.name.lastIndexOf('.')
   if (dot <= 0 || !attachmentExtensions.includes(file.name.slice(dot).toLowerCase())) {
     return 'Недопустимый формат файла. Выберите файл с одним из разрешённых расширений.'
@@ -63,12 +64,12 @@ export function BugDiscussion({ path, editable, userId, reloadHistory }: {
         {editable && item.authorId === userId && <button className="button" onClick={() => setEditing(editing === item.id ? '' : item.id)}>Редактировать комментарий</button>}
         {editable && editing === item.id && <Form onSave={data => mutate(`/api/comments/${item.id}`, 'PUT', { content: field(data, 'content') })}
           after={() => { setEditing(''); comments.reload(); reloadHistory() }}>
-          <label>Комментарий<textarea required name="content" defaultValue={item.content} /></label>
+          <LimitedTextarea label="Комментарий" name="content" defaultValue={item.content} maxLength={5000} required />
         </Form>}
       </li>)}</ul>
       {editable && <Form label="Отправить комментарий" after={() => { comments.reload(); reloadHistory() }}
         onSave={data => mutate(path + '/comments', 'POST', { content: field(data, 'content') })}>
-        <label>Новый комментарий<textarea required name="content" placeholder="Добавить комментарий…" /></label>
+        <LimitedTextarea label="Новый комментарий" name="content" maxLength={5000} placeholder="Добавить комментарий…" required />
       </Form>}
     </Card>
   </>

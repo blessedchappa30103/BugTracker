@@ -195,6 +195,7 @@
 .workspace form { margin-top: 14px; }
 .workspace form .button { justify-self: start; }
 .workspace label:not(.check) { display: grid; gap: 4px; }
+.text-field { display: grid; gap: 4px; min-width: 0; }
 .workspace input:not([type=checkbox]), .workspace textarea, .workspace select {
   min-width: 0;
   min-height: 36px;

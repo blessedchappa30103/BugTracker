@@ -4,7 +4,7 @@ import { get, mutate } from '../api/client'
 import type { Bug, Membership, Project, ProjectData, ProjectRole, Release } from '../api/types'
 import type { ProjectContext } from '../components/Workspace'
 import {
-  Badge, bugStatuses, Card, date, ExternalLink, field, Form, Options, PageHeading,
+  Badge, bugStatuses, Card, date, ExternalLink, field, Form, LimitedTextarea, MAX_SEARCH_LENGTH, Options, PageHeading,
   projectRoles, ResourceStatus, shortId, useResource,
 } from '../components/WorkspaceUI'
 
@@ -17,7 +17,7 @@ export function ProjectForm({ project, onSave, after }: {
     name: field(data, 'name'), description: field(data, 'description'), repositoryUrl: field(data, 'repositoryUrl') || null,
   })}>
     <label>Название<input name="name" defaultValue={project?.name} maxLength={255} required /></label>
-    <label>Описание<textarea name="description" defaultValue={project?.description} maxLength={255} required /></label>
+    <LimitedTextarea label="Описание" name="description" defaultValue={project?.description} maxLength={255} required />
     <label>Репозиторий<input type="url" name="repositoryUrl" defaultValue={project?.repositoryUrl ?? ''} maxLength={255} /></label>
   </Form>
 }
@@ -106,7 +106,7 @@ export function MembersPage() {
       </Form>
     </Card>}
     <div className="filters panel">
-      <label>Поиск<input type="search" placeholder="Имя или ID" value={query} onChange={event => setQuery(event.target.value)} /></label>
+      <label>Поиск<input type="search" maxLength={MAX_SEARCH_LENGTH} placeholder="Имя или ID" value={query} onChange={event => setQuery(event.target.value)} /></label>
       <label>Роль<select value={role} onChange={event => setRole(event.target.value)}><option value="">Все роли</option><Options values={projectRoles} /></select></label>
     </div>
     {matches && <Card title="Участники">{matches.length === 0 ? <p className="muted">Участники не найдены.</p> : <div className="table-scroll"><table>
