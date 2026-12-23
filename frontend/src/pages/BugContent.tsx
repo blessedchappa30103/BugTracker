@@ -3,10 +3,24 @@ import { downloadAttachment, get, mutate } from '../api/client'
 import type { Attachment, Comment, Reference, ReferenceData, ReferenceType, Verification } from '../api/types'
 import { Badge, Card, date, ExternalLink, field, Form, ResourceStatus, useAction, useResource } from '../components/WorkspaceUI'
 
+const attachmentExtensions = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.pdf', '.txt', '.log', '.csv', '.json', '.xml', '.zip', '.mp4', '.webm']
+const maxAttachmentSize = 20 * 1024 * 1024
+
+function attachmentError(file: File | null) {
+  if (!file?.size) return 'Выберите непустой файл.'
+  if (file.size > maxAttachmentSize) return 'Максимальный размер файла — 20 МиБ.'
+  const dot = file.name.lastIndexOf('.')
+  if (dot <= 0 || !attachmentExtensions.includes(file.name.slice(dot).toLowerCase())) {
+    return 'Недопустимый формат файла. Выберите файл с одним из разрешённых расширений.'
+  }
+  return ''
+}
+
 export function BugDiscussion({ path, editable, userId, reloadHistory }: {
   path: string; editable: boolean; userId: string; reloadHistory: () => void
 }) {
   const [editing, setEditing] = useState('')
+  const [fileError, setFileError] = useState('')
   const comments = useResource(path + '/comments', () => get<Comment[]>(path + '/comments'))
   const attachments = useResource(path + '/attachments', () => get<Attachment[]>(path + '/attachments'))
   const download = useAction()
@@ -22,10 +36,22 @@ export function BugDiscussion({ path, editable, userId, reloadHistory }: {
       </li>)}</ul>
       {editable && <Form label="Загрузить файл" after={() => { attachments.reload(); reloadHistory() }} onSave={data => {
         const file = data.get('file')
-        if (!(file instanceof File) || !file.size) throw new Error('Выберите непустой файл.')
-        if (file.size > 20 * 1024 * 1024) throw new Error('Максимальный размер файла — 20 МБ.')
+        const error = attachmentError(file instanceof File ? file : null)
+        if (error) throw new Error(error)
         return mutate(path + '/attachments', 'POST', data)
-      }}><label>Файл до 20 МБ<input type="file" name="file" required /></label></Form>}
+      }}>
+        <label>Файл до 20 МиБ<input type="file" name="file" required accept={attachmentExtensions.join(',')}
+          aria-invalid={!!fileError} aria-describedby={fileError ? 'attachment-formats attachment-error' : 'attachment-formats'}
+          onChange={event => {
+            const input = event.currentTarget
+            const file = input.files?.[0]
+            const error = file ? attachmentError(file) : ''
+            if (error) input.value = ''
+            setFileError(error)
+          }} /></label>
+        <small id="attachment-formats" className="muted">{attachmentExtensions.join(', ')}</small>
+        {fileError && <p id="attachment-error" className="error-message" role="alert">{fileError}</p>}
+      </Form>}
     </Card>
     <Card title="Комментарии">
       <ResourceStatus resource={comments} />

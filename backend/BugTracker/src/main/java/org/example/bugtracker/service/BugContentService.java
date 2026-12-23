@@ -41,6 +41,7 @@ public class BugContentService {
     private final AccessControlService accessControlService;
     private final ChangeHistoryService changeHistoryService;
     private final FileStorageService fileStorageService;
+    private final AttachmentValidator attachmentValidator;
 
     private final EntityManager entityManager;
 
@@ -161,32 +162,8 @@ public class BugContentService {
 
         requireActiveProject(bug.getProject());
 
-        if (file == null || file.isEmpty()) {
-            throw new IllegalArgumentException("File is empty");
-        }
-
+        String contentType = attachmentValidator.validate(file);
         String fileName = file.getOriginalFilename();
-
-        if (fileName == null
-                || fileName.isBlank()
-                || fileName.length() > 255) {
-            throw new IllegalArgumentException(
-                    "Invalid file name"
-            );
-        }
-
-        String contentType = file.getContentType();
-
-        if (contentType == null || contentType.isBlank()) {
-            contentType = "application/octet-stream";
-        }
-
-        if (contentType.length() > 255) {
-            throw new IllegalArgumentException(
-                    "Invalid content type"
-            );
-        }
-
         User uploader = findUser(user.userId());
 
         UUID fileRef = fileStorageService.storeFile(file);

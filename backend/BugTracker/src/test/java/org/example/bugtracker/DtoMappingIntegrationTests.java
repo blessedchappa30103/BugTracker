@@ -4,22 +4,31 @@ import org.example.bugtracker.entity.*;
 import org.example.bugtracker.entity.enums.*;
 import org.example.bugtracker.repository.*;
 import org.example.bugtracker.security.CustomUserDetails;
+import org.example.bugtracker.service.FileStorageService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -39,6 +48,8 @@ class DtoMappingIntegrationTests {
     @Autowired private ChangeHistoryRepository history;
     @Autowired private ReleaseRepository releases;
     @Autowired private CommitReferenceRepository references;
+    @Autowired private FileStorageService fileStorage;
+    @Value("${app.storage.path}") private Path storagePath;
 
     private User author;
     private User executor;
@@ -73,6 +84,8 @@ class DtoMappingIntegrationTests {
     @AfterEach
     void cleanUp() {
         if (bug != null) {
+            jdbc.queryForList("DELETE FROM attachments WHERE bug_id = ? RETURNING file_ref", UUID.class, bug.getId())
+                    .forEach(fileStorage::removeFile);
             jdbc.update("DELETE FROM change_history WHERE bug_id = ?", bug.getId());
             jdbc.update("DELETE FROM verifications WHERE bug_id = ?", bug.getId());
             jdbc.update("DELETE FROM assignments WHERE bug_id = ?", bug.getId());
@@ -170,6 +183,53 @@ class DtoMappingIntegrationTests {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         return objectMapper.readTree(response).get("id").stringValue();
+    }
+
+    @Test
+    void attachmentValidationRejectsInvalidFilesWithoutWritingAndPreservesAuthorizedDownloads() throws Exception {
+        String upload = "/api/bugs/" + bug.getId() + "/attachments";
+        byte[] text = "UTF-8 QA report: Привет\n".getBytes(StandardCharsets.UTF_8);
+        Set<Path> filesBefore = storedFiles();
+        for (String name : new String[]{"report.exe", "renamed.png", "report"}) {
+            mvc.perform(multipart(upload).file(new MockMultipartFile("file", name, "image/png", text))
+                            .with(user(new CustomUserDetails(author))).with(csrf()))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").isNotEmpty());
+        }
+        assertThat(storedFiles()).isEqualTo(filesBefore);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM attachments WHERE bug_id = ?", Long.class, bug.getId()))
+                .isZero();
+        assertThat(history.findAllByBugIdOrderByChangedAtDesc(bug.getId())).isEmpty();
+
+        String response = mvc.perform(multipart(upload)
+                        .file(new MockMultipartFile("file", "report.TXT", "image/png", text))
+                        .with(user(new CustomUserDetails(author))).with(csrf()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.contentType").value("text/plain"))
+                .andReturn().getResponse().getContentAsString();
+        UUID id = UUID.fromString(objectMapper.readTree(response).get("id").stringValue());
+        String download = "/api/attachments/" + id + "/download";
+        mvc.perform(get(download).with(user(new CustomUserDetails(executor))))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("Content-Disposition", containsString("attachment;")))
+                .andExpect(content().bytes(text));
+
+        setMembership("/api/projects/" + project.getId() + "/members", ProjectRole.DEVELOPER, MembershipStatus.INACTIVE);
+        mvc.perform(get(download).with(user(new CustomUserDetails(executor))))
+                .andExpect(status().isForbidden());
+        mvc.perform(multipart(upload).file(new MockMultipartFile("file", "report.txt", "text/plain", text))
+                        .with(user(new CustomUserDetails(executor))).with(csrf()))
+                .andExpect(status().isForbidden());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM attachments WHERE bug_id = ?", Long.class, bug.getId()))
+                .isEqualTo(1);
+        assertThat(storedFiles()).hasSize(filesBefore.size() + 1);
+    }
+
+    private Set<Path> storedFiles() throws Exception {
+        try (var files = Files.list(storagePath)) {
+            return files.collect(Collectors.toSet());
+        }
     }
 
     @Test

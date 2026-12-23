@@ -355,7 +355,7 @@ class UserAccountConcurrencyIntegrationTests {
     void rollbackRemovesAttachmentAndFile() {
         UUID fileRef = transactions.execute(status -> {
             MockMultipartFile file = new MockMultipartFile(
-                    "file", "attachment.txt", "text/plain", new byte[]{1}
+                    "file", "attachment.txt", "text/plain", new byte[]{'a'}
             );
             UUID ref = bugContentService.addAttachment(context(tester), bug.getId(), file).getFileRef();
             assertThat(fileStorageService.retrieveFile(ref).exists()).isTrue();
