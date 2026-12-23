@@ -23,7 +23,7 @@ services:
       - database
 
   backend:
-    image: bugtracker-backend:1.0.0
+    image: bugtracker-backend:1.0.1
 
     build:
       context: ./backend/BugTracker
@@ -60,7 +60,7 @@ services:
       - application
 
   frontend:
-    image: bugtracker-frontend:1.0.0
+    image: bugtracker-frontend:1.0.1
 
     build:
       context: ./frontend
