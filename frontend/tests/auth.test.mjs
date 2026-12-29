@@ -7,7 +7,7 @@ async function load(path) {
  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } })
  return import('data:text/javascript;base64,' + Buffer.from(outputText).toString('base64'))
 }
-const { validate } = await load('../src/validation.ts')
+const { validate, validateFullName, rejectMultilineNamePaste } = await load('../src/validation.ts')
 const { postWithCsrf } = await load('../src/api/client.ts')
 test('validation and BCrypt UTF-8 boundary', () => {
  const v = { fullName: 'Иван', email: 'test@example.com', password: 'я'.repeat(36) }
@@ -18,6 +18,32 @@ test('validation and BCrypt UTF-8 boundary', () => {
  assert.ok(validate({ ...v, fullName: 'a'.repeat(151) }, true).fullName)
  assert.equal(Object.keys(validate({fullName:'',email:'',password:''}, true)).length, 3)
  assert.deepEqual(validate({ ...v, password: '123' }, false), {})
+})
+
+test('full names use the same Unicode boundaries and separators as the backend', () => {
+ for (const name of ['Ян', '  Иван  Петров ', "Anne-Marie O'Neil", ' Jose\u0301 D’Angelo ',
+  '王小明', ' ' + '𐐀'.repeat(150) + ' ']) {
+  assert.equal(validateFullName(name), undefined, name)
+ }
+ for (const name of [undefined, null, '', '  ', 'Я', '𐐀', '𐐀'.repeat(151), 'Анна9', 'Анна 😀',
+  '<b>Лев</b>', 'Анна\tМария', '\tАнна', 'Анна\n', 'Анна\rМария', 'Анна\u0001', 'Анна\u200D',
+  'Анна\u00A0', '\u0301\u0308', '-’', '-Анна', 'Анна--Мария', 'Анна A\uFE0F', 'Анна ℹ']) {
+  assert.ok(validateFullName(name), JSON.stringify(name))
+ }
+})
+
+test('pasting line breaks into a single-line name input is rejected before the browser strips them', () => {
+ const actions = []
+ const event = {
+  clipboardData: { getData: () => 'Анна\nМария' },
+  preventDefault: () => actions.push('prevented'),
+  currentTarget: {
+   setCustomValidity: message => actions.push(message),
+   reportValidity: () => actions.push('reported'),
+  },
+ }
+ rejectMultilineNamePaste(event)
+ assert.deepEqual(actions, ['prevented', 'Переносы строк в ФИО недопустимы.', 'reported', ''])
 })
 test('fresh CSRF, cookies, empty login response and safe errors', async () => {
  const original = globalThis.fetch

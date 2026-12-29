@@ -5,6 +5,7 @@ import type { AdminUser, Project, SystemRole } from '../api/types'
 import { useSessionUser } from '../components/RequireSession'
 import { Badge, Card, date, field, Form, MAX_SEARCH_LENGTH, Options, PageHeading, ResourceStatus, useAction, useResource } from '../components/WorkspaceUI'
 import { ProjectForm } from './ProjectPages'
+import { rejectMultilineNamePaste, validateFullName } from '../validation'
 
 export function AdminRoute() {
   const user = useSessionUser()
@@ -44,6 +45,7 @@ export function AdminUsers() {
   const users = useResource('admin-users', adminUsers)
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState('')
+  const [editName, setEditName] = useState('')
   const [query, setQuery] = useState('')
   const [role, setRole] = useState('')
   const [status, setStatus] = useState('')
@@ -53,13 +55,19 @@ export function AdminUsers() {
     && `${item.fullName} ${item.email} ${item.id}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
   function userForm(item?: AdminUser) {
     return <Form label={item ? 'Сохранить пользователя' : 'Создать пользователя'} onSave={data => {
-      const values = { fullName: field(data, 'fullName'), email: field(data, 'email') }
+      const fullName = item ? editName : data.get('fullName')
+      if (!item || fullName !== item.fullName) {
+        const nameError = validateFullName(fullName)
+        if (nameError) throw new Error(nameError)
+      }
+      const values = { fullName, email: field(data, 'email') }
       if (item) return mutate(`/api/users/${item.id}`, 'PUT', values)
       const initialPassword = String(data.get('initialPassword'))
       if (new TextEncoder().encode(initialPassword).length > 72) throw new Error('Пароль должен занимать не более 72 байт UTF-8.')
       return mutate('/api/users', 'POST', { ...values, initialPassword, role: field(data, 'role') as SystemRole })
     }} after={() => { setEditing(''); setAdding(false); users.reload() }}>
-      <label>ФИО<input name="fullName" required maxLength={150} defaultValue={item?.fullName} /></label>
+      <label>ФИО<input name="fullName" required={!item} value={item ? editName : undefined}
+        onChange={item ? event => setEditName(event.target.value) : undefined} onPaste={rejectMultilineNamePaste} /></label>
       <label>Email<input name="email" type="email" required maxLength={150} defaultValue={item?.email} /></label>
       {!item && <>
         <label>Начальный пароль<input type="password" autoComplete="new-password" name="initialPassword" minLength={8} required /></label>
@@ -92,7 +100,10 @@ export function AdminUsers() {
         <td>{date(item.createdAt)}</td><td><Badge value={item.active ? 'ACTIVE' : 'INACTIVE'} />
           {item.locked && <Badge value="LOCKED" />}</td>
         <td><div className="actions">
-          <button className="button" onClick={() => setEditing(editing === item.id ? '' : item.id)}>Редактировать</button>
+          <button className="button" onClick={() => {
+            setEditing(editing === item.id ? '' : item.id)
+            setEditName(item.fullName)
+          }}>Редактировать</button>
           {item.id !== user.id && <>
             <button className="button" disabled={action.pending} onClick={() => void action.run(
               () => mutate(`/api/users/${item.id}/active`, 'PATCH', { active: !item.active }))}>

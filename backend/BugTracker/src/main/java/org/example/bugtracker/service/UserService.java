@@ -35,6 +35,7 @@ public class UserService {
 
         requireGlobalAdmin(user);
 
+        String fullName = FullNameValidator.normalizeAndValidate(data.fullName());
         String email = normalizeEmail(data.email());
 
         if (userRepository.existsByEmail(email)) {
@@ -47,7 +48,7 @@ public class UserService {
 
         User newUser = new User();
 
-        newUser.setFullName(data.fullName().trim());
+        newUser.setFullName(fullName);
         newUser.setEmail(email);
         newUser.setCredential(
                 passwordEncoder.encode(data.initialPassword())
@@ -71,6 +72,10 @@ public class UserService {
 
         User target = findUser(userId);
 
+        String fullName = data.fullName();
+        if (fullName == null || !fullName.equals(target.getFullName())) {
+            fullName = FullNameValidator.normalizeAndValidate(fullName);
+        }
         String email = normalizeEmail(data.email());
 
         if (userRepository.existsByEmailAndIdNot(email, userId)) {
@@ -79,7 +84,7 @@ public class UserService {
             );
         }
 
-        target.setFullName(data.fullName().trim());
+        target.setFullName(fullName);
         target.setEmail(email);
 
         return target;

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { login, register } from '../api/auth'
-import { validate } from '../validation'
+import { rejectMultilineNamePaste, validate } from '../validation'
 import type { FormErrors, FormValues } from '../validation'
 
 export function AuthForm({ registration = false }: { registration?: boolean }) {
@@ -36,7 +36,7 @@ export function AuthForm({ registration = false }: { registration?: boolean }) {
     setLoading(true)
     try {
       const credentials = { email: values.email.trim(), password: values.password }
-      if (registration) await register({ ...credentials, fullName: values.fullName.trim() })
+      if (registration) await register({ ...credentials, fullName: values.fullName })
       else await login(credentials)
       navigate(registration ? '/success' : '/projects', { state: { operation: 'register' }, replace: true })
     } catch (cause) {
@@ -53,7 +53,7 @@ export function AuthForm({ registration = false }: { registration?: boolean }) {
     <form ref={formRef} className="auth-form" onSubmit={submit} noValidate aria-busy={loading} aria-label={registration ? 'Регистрация в BugTracker' : 'Вход в BugTracker'}>
       {registration && <div className="field">
         <label htmlFor="fullName">ФИО</label>
-        <input id="fullName" name="fullName" autoComplete="name" placeholder="Иван Иванов" value={values.fullName} onChange={e => update('fullName', e.target.value)} maxLength={150} required disabled={loading} aria-invalid={!!errors.fullName} aria-describedby={errors.fullName ? 'fullName-error' : undefined} />
+        <input id="fullName" name="fullName" autoComplete="name" placeholder="Иван Иванов" value={values.fullName} onChange={e => update('fullName', e.target.value)} onPaste={rejectMultilineNamePaste} required disabled={loading} aria-invalid={!!errors.fullName} aria-describedby={errors.fullName ? 'fullName-error' : undefined} />
         {errors.fullName && <span id="fullName-error" className="field-error">{errors.fullName}</span>}
       </div>}
       <div className="field">

@@ -7,8 +7,6 @@ import jakarta.validation.constraints.Size;
 import org.example.bugtracker.entity.enums.SystemRole;
 
 public record UserData(
-        @NotBlank
-        @Size(max = 150)
         String fullName,
 
         @NotBlank

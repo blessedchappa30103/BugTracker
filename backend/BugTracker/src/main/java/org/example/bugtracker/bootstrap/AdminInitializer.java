@@ -6,6 +6,7 @@ import org.example.bugtracker.entity.User;
 import org.example.bugtracker.entity.enums.SystemRole;
 import org.example.bugtracker.repository.UserRepository;
 import org.example.bugtracker.security.PasswordValidator;
+import org.example.bugtracker.service.FullNameValidator;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -61,11 +62,7 @@ public class AdminInitializer implements ApplicationRunner {
             );
         }
 
-        if (fullName.isBlank() || fullName.trim().length() > 150) {
-            throw new IllegalStateException(
-                    "Invalid bootstrap administrator name"
-            );
-        }
+        String normalizedFullName = FullNameValidator.normalizeAndValidate(fullName);
 
         PasswordValidator.validate(password);
 
@@ -77,7 +74,7 @@ public class AdminInitializer implements ApplicationRunner {
 
         User admin = new User();
 
-        admin.setFullName(fullName.trim());
+        admin.setFullName(normalizedFullName);
         admin.setEmail(normalizedEmail);
         admin.setCredential(passwordEncoder.encode(password));
         admin.setSystemRole(SystemRole.GLOBAL_ADMIN);

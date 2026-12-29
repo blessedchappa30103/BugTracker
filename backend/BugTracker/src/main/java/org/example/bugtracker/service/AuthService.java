@@ -42,6 +42,7 @@ public class AuthService {
     @Transactional
     public UserResponse register(UserRequest request) {
 
+        String fullName = FullNameValidator.normalizeAndValidate(request.fullName());
         String email = normalizeEmail(request.email());
 
         if (userRepository.existsByEmail(email)) {
@@ -54,7 +55,7 @@ public class AuthService {
 
         User user = new User();
 
-        user.setFullName(request.fullName().trim());
+        user.setFullName(fullName);
         user.setEmail(email);
         user.setCredential(
                 passwordEncoder.encode(request.password())
