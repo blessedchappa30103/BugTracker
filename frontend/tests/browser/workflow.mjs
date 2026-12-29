@@ -8,6 +8,7 @@ const adminEmail = process.env.BUGTRACKER_TEST_ADMIN_EMAIL
 const adminPassword = process.env.BUGTRACKER_TEST_ADMIN_PASSWORD
 assert.ok(url && adminEmail && adminPassword, 'Set the test URL and credentials for an isolated database.')
 const suffix = randomBytes(5).toString('hex')
+const nameSuffix = suffix.replace(/[0-9]/g, digit => 'ghijklmnop'[Number(digit)])
 const password = randomBytes(14).toString('hex')
 const projectTitle = `QA workspace ${suffix}`
 const bugTitle = `QA browser bug ${suffix}`
@@ -78,9 +79,14 @@ async function projectForm(page, label) {
 async function createUser(admin, name) {
   const email = `${name}.${suffix}@example.test`
   await click(admin, 'Создать пользователя')
-  await fill(admin, 'ФИО', name + ' ' + suffix)
   await fill(admin, 'Email', email)
   await fill(admin, 'Начальный пароль', password)
+  if (name === 'Manager') {
+    await fill(admin, 'ФИО', 'Manager123')
+    await formButton(admin, 'Начальный пароль', 'Создать пользователя')
+    await admin.getByRole('alert').filter({ hasText: 'В ФИО допустимы только буквы' }).waitFor()
+  }
+  await fill(admin, 'ФИО', name + ' ' + nameSuffix)
   const response = await afterApi(admin, '/api/users', 'POST', () =>
     formButton(admin, 'Начальный пароль', 'Создать пользователя'), 201)
   users[name] = { email, ...(await response.json()) }
@@ -156,6 +162,9 @@ try {
   await heading(admin, 'Управление пользователями')
   for (const name of ['Manager', 'Developer', 'Tester', 'Outsider']) await createUser(admin, name)
   await row(admin, users.Outsider.email).getByRole('button', { name: 'Редактировать' }).click()
+  await fill(admin, 'ФИО', '<b>Лев</b>')
+  await click(admin, 'Сохранить пользователя')
+  await admin.getByRole('alert').filter({ hasText: 'В ФИО допустимы только буквы' }).waitFor()
   await fill(admin, 'ФИО', 'Updated outsider')
   await afterApi(admin, `/api/users/${users.Outsider.id}`, 'PUT',
     () => click(admin, 'Сохранить пользователя'), 200)
@@ -164,13 +173,20 @@ try {
   const created = await afterApi(admin, '/api/projects', 'POST', () => projectForm(admin, 'Создать проект'), 201)
   const { id: projectId } = await created.json()
   const longProjectName = 'ИнтеграционныйПроект'.repeat(9) + suffix
-  const longManagerName = 'ДлинноеИмяМенеджера'.repeat(6) + suffix
+  const longManagerName = 'Ш'.repeat(150)
   const longProject = await apiMutation(admin, '/api/projects', 'POST', {
     name: longProjectName, description: 'Long name sidebar fixture', repositoryUrl: null,
   })
 
   const longAccount = await apiMutation(admin, '/api/users', 'POST', {
     fullName: longManagerName, email: `long.${suffix}@example.test`, initialPassword: password, role: 'USER',
+  })
+  const shortAccount = await apiMutation(admin, '/api/users', 'POST', {
+    fullName: 'Ли', email: `short.${suffix}@example.test`, initialPassword: password, role: 'USER',
+  })
+  const longSpacedAccount = await apiMutation(admin, '/api/users', 'POST', {
+    fullName: 'Александра Анна-Мария Екатерина де ла Крус Д’Анжело Петрова',
+    email: `spaced.${suffix}@example.test`, initialPassword: password, role: 'USER',
   })
   await apiMutation(admin, `/api/projects/${longProject.id}/manager/${longAccount.id}`, 'PUT')
   const adminProject = await apiMutation(admin, '/api/projects', 'POST', {
@@ -223,6 +239,9 @@ try {
   }
   await addMember(users.Developer, 'DEVELOPER')
   await addMember(users.Tester, 'TESTER')
+  for (const candidate of [shortAccount, longSpacedAccount, longAccount]) {
+    await apiMutation(manager, api + '/members', 'PUT', { userId: candidate.id, role: 'DEVELOPER', status: 'ACTIVE' })
+  }
   const longMember = await pageFor()
   await login(longMember, longAccount.email)
   const longBase = `/projects/${longProject.id}`
@@ -355,8 +374,42 @@ try {
   const publishedPath = await release(manager, base, '1.2.3')
   const releaseId = publishedPath.split('/').at(-1)
   await open(manager, base + '/assignments')
-  await manager.getByRole('radio', { name: users.Developer.fullName }).check()
-  await afterApi(manager, bugApi + '/assignments', 'POST', () => click(manager, 'Назначить исполнителя'), 201)
+  const candidateRows = manager.locator('label.candidate')
+  await candidateRows.nth(3).waitFor()
+  for (const [width, height] of [[1920, 1200], [1440, 900], [390, 844], [320, 760]]) {
+    await manager.setViewportSize({ width, height })
+    const positions = await candidateRows.evaluateAll(rows => rows.map(label =>
+      [...label.children].map(element => element.getBoundingClientRect().x)))
+    assert.equal(positions.length, 4)
+    for (const position of positions) {
+      assert.deepEqual(position, positions[0], `Candidate column alignment at ${width}px`)
+    }
+    await assertNoOverflow(manager, manager.locator('.candidate-list'))
+    const longName = manager.getByText(longManagerName, { exact: true })
+    assert.ok(await longName.evaluate(element => {
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      return range.getClientRects().length > 1
+    }), `Long name wraps at ${width}px`)
+  }
+  const developerRadio = manager.getByRole('radio', { name: users.Developer.fullName })
+  const developerRow = candidateRows.filter({ has: developerRadio })
+  await developerRow.locator('span').last().click()
+  assert.ok(await developerRadio.isChecked())
+  await developerRadio.press('ArrowDown')
+  assert.equal(await developerRadio.isChecked(), false)
+  const selectedRadio = manager.locator('.candidate input:checked')
+  assert.equal(await selectedRadio.count(), 1)
+  await selectedRadio.press('ArrowUp')
+  assert.ok(await developerRadio.isChecked())
+  await candidateRows.filter({ has: manager.getByRole('radio', { name: shortAccount.fullName, exact: true }) })
+    .locator('.avatar').click()
+  assert.equal(await selectedRadio.inputValue(), shortAccount.id)
+  await developerRadio.press('Space')
+  assert.ok(await developerRadio.isChecked())
+  await manager.setViewportSize({ width: 1440, height: 1000 })
+  const assignment = await afterApi(manager, bugApi + '/assignments', 'POST', () => click(manager, 'Назначить исполнителя'), 201)
+  assert.equal((await assignment.json()).executorId, users.Developer.id)
   await manager.getByText('Назначение выполнено', { exact: true }).waitFor()
   await open(manager, bugPath)
   await afterApi(manager, bugApi + '/assignments/cancel', 'POST', () => click(manager, 'Отменить назначение'), 200)
@@ -525,10 +578,14 @@ try {
   await tester.waitForURL('**/login')
   const newUser = await pageFor()
   await open(newUser, '/register')
-  await fill(newUser, 'ФИО', 'Self registered')
   await fill(newUser, 'Email', `self.${suffix}@example.test`)
   await fill(newUser, 'Пароль', password)
-  await afterApi(newUser, '/api/auth/register', 'POST', () => click(newUser, 'Зарегистрироваться'), 201)
+  await fill(newUser, 'ФИО', 'Я')
+  await click(newUser, 'Зарегистрироваться')
+  await newUser.locator('#fullName-error').filter({ hasText: 'от 2 до 150 символов' }).waitFor()
+  await fill(newUser, 'ФИО', ' ' + '𐐀'.repeat(150) + ' ')
+  const registered = await afterApi(newUser, '/api/auth/register', 'POST', () => click(newUser, 'Зарегистрироваться'), 201)
+  assert.equal((await registered.json()).fullName, '𐐀'.repeat(150))
   await heading(newUser, 'Вы успешно зарегистрировались!')
   await open(newUser, '/projects')
   await newUser.waitForURL('**/login')

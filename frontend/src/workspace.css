@@ -302,8 +302,17 @@
   cursor: pointer;
 }
 .candidate:has(input:checked) { background: #eef2fe; }
-.candidate input { accent-color: var(--accent); }
+.workspace .candidate input[type=radio] {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
 .candidate .avatar { flex-basis: 28px; width: 28px; height: 28px; }
+.candidate > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 
 .stat { --stat-color: #7a889b; --stat-track: #edf1f5; }
 .stat-planned { --stat-color: #4569e8; --stat-track: #e9eeff; }
